@@ -1,4 +1,6 @@
+import json
 import pandas as pd
+import joblib
 
 from src.modeling import TARGET, train_models, save_artifacts
 
@@ -39,6 +41,10 @@ def test_train_models_returns_valid_metrics():
 
 
 def test_save_artifacts_writes_model_and_metrics(tmp_path):
-    _, evaluation, _, _ = train_models(make_dataset(rows_per_class=8))
-    save_artifacts(None, evaluation, tmp_path)
+    model, evaluation, _, _ = train_models(make_dataset(rows_per_class=8))
+    save_artifacts(model, evaluation, tmp_path)
+    assert (tmp_path / "severity_model.joblib").is_file()
     assert (tmp_path / "evaluation.json").is_file()
+    assert joblib.load(tmp_path / "severity_model.joblib") is not None
+    saved = json.loads((tmp_path / "evaluation.json").read_text(encoding="utf-8"))
+    assert saved["best_model"] == evaluation["best_model"]
