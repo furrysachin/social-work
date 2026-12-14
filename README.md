@@ -47,6 +47,10 @@ The app downloads the CSV from Zenodo on first use. You can also upload the CSV 
 python -m src.train --data data/ETP_4_New_Data_Accidents.csv
 ```
 
+Training writes:
+- `artifacts/severity_model.joblib`
+- `artifacts/evaluation.json`
+
 ## Start API
 
 Train a model first, then:
@@ -81,6 +85,25 @@ Example request (use the exact feature names and values shown by `GET /metadata`
 
 The app automatically excludes the target `Accident_Severity_C` from model inputs. Date and time are transformed into calendar/time features; raw date is not used as a predictive feature.
 
+## Automated tests and reproducible training
+
+GitHub Actions workflows are included:
+
+- **Python CI** runs `pytest -q` on pushes to `main`, pull requests and manual dispatch. Tests cover dataset validation, feature engineering, model fitting, metric ranges and artifact serialization.
+- **Train on Zenodo dataset** can be started manually from the repository's Actions tab. It also runs monthly, downloads the public dataset, validates it, trains all classifiers and uploads `evaluation.json` plus the trained model as a workflow artifact for 30 days.
+
+The workflow-generated metrics are the real-data evaluation output. No performance score is hard-coded in this README; report the values from the generated `evaluation.json` only.
+
+## Deploy the frontend
+
+The Streamlit app can be deployed using Streamlit Community Cloud:
+
+1. Sign in to [Streamlit Community Cloud](https://share.streamlit.io/).
+2. Choose **Create app** and select this repository, the `main` branch and `app.py`.
+3. Deploy. The app downloads the public Zenodo CSV when it starts.
+
+The FastAPI service is a separate process and requires a trained model artifact. Deploy it separately on a Python-compatible host after running the training command, then configure any frontend/API integration to use that service URL. No live deployment URL is claimed by this repository until one is actually created.
+
 ## Methodology and validation
 
 - The target is `Accident_Severity_C`.
@@ -103,7 +126,11 @@ The app automatically excludes the target `Accident_Severity_C` from model input
 │   ├── train.py            # CLI training entry point
 │   └── api.py              # FastAPI inference API
 ├── tests/
-│   └── test_data.py
+│   ├── test_data.py
+│   └── test_modeling.py
+├── .github/workflows/
+│   ├── ci.yml              # Automated test suite
+│   └── train.yml           # Scheduled/manual model training
 ├── data/                   # downloaded CSV (gitignored)
 ├── artifacts/              # trained model and metadata (gitignored)
 ├── requirements.txt
