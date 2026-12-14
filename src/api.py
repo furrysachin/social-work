@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 
 MODEL_PATH = Path("artifacts/severity_model.joblib")
 META_PATH = Path("artifacts/evaluation.json")
+CHAINAGE = "Accident_Location_A_Chainage_km"
 app = FastAPI(title="Indian Highway Accident Severity API", version="1.0.0",
               description="Retrospective severity-class estimation for research/education.")
 
@@ -33,13 +34,18 @@ def metadata():
 @app.post("/predict")
 def predict(request: PredictionRequest):
     model = get_model()
-    row = pd.DataFrame([request.features])
-    expected = list(model.feature_names_in_) if hasattr(model, "feature_names_in_") else None
-    if expected:
-        row = row.reindex(columns=expected)
+    expected = list(model.feature_names_in_) if hasattr(model, "feature_names_in_") else []
+    row = pd.DataFrame([request.features]).reindex(columns=expected)
+    for column in expected:
+        if column == CHAINAGE:
+            row[column] = pd.to_numeric(row[column], errors="coerce")
+        else:
+            row[column] = row[column].astype("string")
     prediction = str(model.predict(row)[0])
-    response = {"predicted_severity_class": prediction,
-                "interpretation": "Source class label only; confirm the official codebook before assigning a severity name."}
+    response = {
+        "predicted_severity_class": prediction,
+        "interpretation": "Source class label only; confirm the official codebook before assigning a severity name."
+    }
     if hasattr(model, "predict_proba"):
         probabilities = model.predict_proba(row)[0]
         response["class_probabilities"] = {
